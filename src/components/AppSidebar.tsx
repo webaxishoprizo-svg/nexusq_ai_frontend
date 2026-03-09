@@ -1,18 +1,9 @@
-import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Search,
-  Bookmark,
-  Megaphone,
-  MessageSquare,
-  BarChart3,
-  CreditCard,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  Zap,
+  LayoutDashboard, Search, Bookmark, Megaphone, MessageSquare,
+  BarChart3, CreditCard, Settings, ChevronLeft, ChevronRight, Zap, X,
 } from "lucide-react";
+import { useSidebarContext } from "./SidebarContext";
 
 const menuItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/" },
@@ -25,23 +16,18 @@ const menuItems = [
   { label: "Settings", icon: Settings, path: "/settings" },
 ];
 
-export function AppSidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const location = useLocation();
 
   return (
-    <aside
-      className={`fixed left-0 top-0 h-screen bg-sidebar flex flex-col transition-all duration-300 z-50 ${
-        collapsed ? "w-[68px]" : "w-[240px]"
-      }`}
-    >
+    <>
       {/* Logo */}
-      <div className="flex items-center gap-2.5 px-4 h-16 border-b border-sidebar-border">
+      <div className="flex items-center gap-2.5 px-4 h-16 border-b border-sidebar-border flex-shrink-0">
         <div className="w-8 h-8 rounded-lg bg-sidebar-accent flex items-center justify-center flex-shrink-0">
           <Zap className="w-4 h-4 text-sidebar-accent-foreground" />
         </div>
         {!collapsed && (
-          <span className="text-sidebar-foreground font-bold text-lg tracking-tight animate-fade-in">
+          <span className="text-sidebar-foreground font-bold text-lg tracking-tight whitespace-nowrap">
             AI Lead Engine
           </span>
         )}
@@ -55,9 +41,10 @@ export function AppSidebar() {
             <Link
               key={item.path}
               to={item.path}
+              onClick={onNavigate}
               className={`sidebar-item ${
                 isActive ? "sidebar-item-active" : "sidebar-item-inactive"
-              }`}
+              } ${collapsed ? "justify-center px-0" : ""}`}
               title={collapsed ? item.label : undefined}
             >
               <item.icon className="w-5 h-5 flex-shrink-0" />
@@ -66,23 +53,70 @@ export function AppSidebar() {
           );
         })}
       </nav>
+    </>
+  );
+}
 
-      {/* Collapse Toggle */}
-      <div className="p-3 border-t border-sidebar-border">
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="sidebar-item sidebar-item-inactive w-full justify-center"
+export function AppSidebar() {
+  const { mode, mobileOpen, setMobileOpen, toggleCollapse, isMobile } = useSidebarContext();
+
+  const collapsed = mode === "collapsed";
+  const sidebarWidth = mode === "collapsed" ? "w-[68px]" : "w-[240px]";
+
+  return (
+    <>
+      {/* Desktop / Tablet sidebar */}
+      {!isMobile && (
+        <aside
+          className={`fixed left-0 top-0 h-screen bg-sidebar flex flex-col transition-all duration-300 z-50 ${sidebarWidth}`}
         >
-          {collapsed ? (
-            <ChevronRight className="w-5 h-5" />
-          ) : (
-            <>
-              <ChevronLeft className="w-5 h-5" />
-              <span>Collapse</span>
-            </>
-          )}
-        </button>
-      </div>
-    </aside>
+          <SidebarContent collapsed={collapsed} />
+
+          {/* Collapse Toggle — only on desktop */}
+          <div className="p-3 border-t border-sidebar-border flex-shrink-0">
+            <button
+              onClick={toggleCollapse}
+              className="sidebar-item sidebar-item-inactive w-full justify-center"
+            >
+              {collapsed ? (
+                <ChevronRight className="w-5 h-5" />
+              ) : (
+                <>
+                  <ChevronLeft className="w-5 h-5" />
+                  <span>Collapse</span>
+                </>
+              )}
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* Mobile drawer overlay */}
+      {isMobile && mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 flex animate-fade-in"
+          onClick={() => setMobileOpen(false)}
+        >
+          {/* Backdrop */}
+          <div className="absolute inset-0 bg-foreground/30 backdrop-blur-sm" />
+
+          {/* Drawer */}
+          <aside
+            className="relative w-[260px] h-full bg-sidebar flex flex-col shadow-2xl animate-slide-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close button */}
+            <button
+              onClick={() => setMobileOpen(false)}
+              className="absolute top-4 right-3 p-1.5 rounded-lg text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-muted transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
