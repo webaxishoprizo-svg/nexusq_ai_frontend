@@ -1,48 +1,32 @@
 import { useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { useAuth } from "@/components/AuthProvider";
-import { supabase } from "@/integrations/supabase/client";
-import { User, Shield, Bell } from "lucide-react";
+import { User, Shield, Bell, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { usersApi } from "@/api";
 
 const SettingsPage = () => {
   const { user } = useAuth();
-  const [name, setName] = useState(user?.user_metadata?.full_name || "");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(""); // Initialize with query data if possible
   const [saving, setSaving] = useState(false);
 
-  const handleSaveProfile = async () => {
-    setSaving(true);
-    const { error } = await supabase.auth.updateUser({
-      data: { full_name: name },
-    });
-    if (error) {
-      toast.error(error.message);
-    } else {
+  // Profile Update Mutation
+  const updateMutation = useMutation({
+    mutationFn: (data: any) => usersApi.updateProfile(data),
+    onSuccess: () => {
       toast.success("Profile updated successfully");
-    }
-    setSaving(false);
+      queryClient.invalidateQueries({ queryKey: ['user-me'] });
+    },
+    onError: () => toast.error("Failed to update profile")
+  });
+
+  const handleSaveProfile = async () => {
+    updateMutation.mutate({ full_name: name });
   };
 
-  const handleChangePassword = async () => {
-    if (!newPassword || newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
-      return;
-    }
-    setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success("Password updated successfully");
-      setCurrentPassword("");
-      setNewPassword("");
-    }
-    setSaving(false);
-  };
-
-  const initials = name ? name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) : user?.email?.charAt(0).toUpperCase() || "U";
+  const initials = user?.email?.charAt(0).toUpperCase() || "U";
 
   return (
     <DashboardLayout>
@@ -60,58 +44,54 @@ const SettingsPage = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center">
-              <span className="text-xl font-bold text-primary-foreground">{initials}</span>
+            <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center">
+              <span className="text-xl font-bold text-white">{initials}</span>
             </div>
             <div>
-              <p className="font-semibold text-foreground">{name || "User"}</p>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
+              <p className="font-semibold text-foreground">{user?.email}</p>
+              <p className="text-sm text-muted-foreground">Standard User</p>
             </div>
           </div>
 
           <div className="space-y-4">
             <div>
               <label className="text-sm font-medium text-foreground mb-1.5 block">Full Name</label>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="input-field" placeholder="Enter your name" />
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="input-field"
+                placeholder="Enter your name"
+              />
             </div>
             <div>
               <label className="text-sm font-medium text-foreground mb-1.5 block">Email</label>
               <input type="email" value={user?.email || ""} className="input-field opacity-60" disabled />
-              <p className="text-xs text-muted-foreground mt-1">Email cannot be changed</p>
+              <p className="text-xs text-muted-foreground mt-1 text-blue-500">Email is linked to your account and cannot be changed here.</p>
             </div>
           </div>
 
-          <button onClick={handleSaveProfile} disabled={saving} className="btn-primary disabled:opacity-50">
-            {saving ? "Saving..." : "Save Profile"}
+          <button
+            onClick={handleSaveProfile}
+            disabled={updateMutation.isPending}
+            className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold transition-all disabled:opacity-50"
+          >
+            {updateMutation.isPending ? "Saving..." : "Save Profile"}
           </button>
         </div>
 
-        {/* Security Section */}
+        {/* Security Section Placeholder */}
         <div className="card-premium p-6 space-y-6">
           <div className="flex items-center gap-2 text-foreground">
             <Shield className="w-5 h-5" />
             <h2 className="text-lg font-semibold">Security</h2>
           </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">New Password</label>
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Enter new password" className="input-field" />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Confirm New Password</label>
-              <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Confirm new password" className="input-field" />
-            </div>
-          </div>
-
-          <button onClick={handleChangePassword} disabled={saving || !newPassword} className="btn-primary disabled:opacity-50">
-            Update Password
-          </button>
+          <p className="text-sm text-muted-foreground">To change your password, please contact support or use the reset password flow from the login page.</p>
         </div>
 
         {/* Notifications Section */}
-        <div className="card-premium p-6 space-y-4">
-          <div className="flex items-center gap-2 text-foreground">
+        <div className="card-premium p-6 space-y-4 text-white">
+          <div className="flex items-center gap-2 text-white">
             <Bell className="w-5 h-5" />
             <h2 className="text-lg font-semibold">Notifications</h2>
           </div>
@@ -121,11 +101,10 @@ const SettingsPage = () => {
               { label: "Email notifications for new leads", defaultChecked: true },
               { label: "Campaign status updates", defaultChecked: true },
               { label: "Weekly performance digest", defaultChecked: false },
-              { label: "New feature announcements", defaultChecked: true },
             ].map((item) => (
               <label key={item.label} className="flex items-center justify-between py-2 cursor-pointer group">
-                <span className="text-sm text-foreground group-hover:text-foreground/80">{item.label}</span>
-                <input type="checkbox" defaultChecked={item.defaultChecked} className="w-4 h-4 accent-primary rounded" />
+                <span className="text-sm text-white/70 group-hover:text-white">{item.label}</span>
+                <input type="checkbox" defaultChecked={item.defaultChecked} className="w-4 h-4 accent-blue-500 rounded" />
               </label>
             ))}
           </div>

@@ -1,35 +1,41 @@
 import { useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Megaphone, MessageSquare, Trash2, Search } from "lucide-react";
+import { Megaphone, MessageSquare, Trash2, Search, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-
-const initialLeads = [
-  { id: 1, username: "@stylebyanna", followers: "125K", category: "fashion", score: 92, campaignStatus: "In Campaign" },
-  { id: 2, username: "@beautywithsara", followers: "340K", category: "beauty", score: 88, campaignStatus: "Not Added" },
-  { id: 3, username: "@techreviewhub", followers: "89K", category: "electronics", score: 76, campaignStatus: "In Campaign" },
-  { id: 4, username: "@foodiejake", followers: "210K", category: "food", score: 85, campaignStatus: "Not Added" },
-  { id: 5, username: "@glowupskin", followers: "420K", category: "beauty", score: 94, campaignStatus: "In Campaign" },
-];
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { leadsApi, campaignsApi } from "@/api";
 
 const SavedLeads = () => {
-  const [leads, setLeads] = useState(initialLeads);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [addingToCampaign, setAddingToCampaign] = useState<number | null>(null);
 
-  const removeLead = (id: number) => {
-    const lead = leads.find((l) => l.id === id);
-    setLeads((prev) => prev.filter((l) => l.id !== id));
-    toast.info(`Removed ${lead?.username} from saved leads`);
-  };
+  const { data: leads, isLoading } = useQuery({
+    queryKey: ['saved-leads'],
+    queryFn: leadsApi.getSavedLeads,
+  });
 
-  const addToCampaign = (id: number) => {
-    setLeads((prev) => prev.map((l) => l.id === id ? { ...l, campaignStatus: "In Campaign" } : l));
-    const lead = leads.find((l) => l.id === id);
-    toast.success(`Added ${lead?.username} to campaign`);
-  };
+  const { data: campaigns } = useQuery({
+    queryKey: ['campaigns'],
+    queryFn: campaignsApi.getCampaigns,
+  });
 
-  const filtered = leads.filter((l) =>
-    !search || l.username.toLowerCase().includes(search.toLowerCase()) || l.category.toLowerCase().includes(search.toLowerCase())
-  );
+  const addToCampaignMutation = useMutation({
+    mutationFn: ({ campaignId, leadId }: { campaignId: number, leadId: number }) =>
+      campaignsApi.addLeadToCampaign(campaignId, leadId),
+    onSuccess: () => {
+      toast.success("Lead added to campaign!");
+      setAddingToCampaign(null);
+      queryClient.invalidateQueries({ queryKey: ['saved-leads'] });
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.detail || "Failed to add lead.");
+    }
+  });
+
+  const filtered = leads?.filter((l: any) =>
+    !search || l.lead.username.toLowerCase().includes(search.toLowerCase())
+  ) || [];
 
   return (
     <DashboardLayout>
@@ -46,56 +52,47 @@ const SavedLeads = () => {
         </div>
 
         <div className="card-premium overflow-hidden">
-          {filtered.length === 0 ? (
+          {isLoading ? (
+            <div className="p-12 text-center">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="p-12 text-center">
               <Megaphone className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-foreground">{leads.length === 0 ? "No saved leads yet" : "No results"}</h3>
-              <p className="text-muted-foreground mt-1">{leads.length === 0 ? "Save leads from the Lead Search page to see them here." : "Try a different search term."}</p>
+              <h3 className="text-lg font-semibold text-foreground">No leads found</h3>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-border bg-muted/30">
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Username</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Followers</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Category</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Lead Score</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Campaign Status</th>
-                    <th className="text-right px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Username</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Followers</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Score</th>
+                    <th className="text-right px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((lead) => (
-                    <tr key={lead.id} className="border-b border-border table-row-hover">
-                      <td className="px-6 py-4 text-sm font-medium text-foreground">{lead.username}</td>
-                      <td className="px-6 py-4 text-sm text-muted-foreground">{lead.followers}</td>
-                      <td className="px-6 py-4"><span className="badge-status bg-primary/10 text-primary capitalize">{lead.category}</span></td>
+                  {filtered.map((item: any) => (
+                    <tr key={item.id} className="border-b border-border table-row-hover">
+                      <td className="px-6 py-4 text-sm font-medium text-foreground">{item.lead.username}</td>
+                      <td className="px-6 py-4 text-sm text-muted-foreground">{item.lead.followers?.toLocaleString()}</td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-10 h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div className="h-full bg-primary rounded-full" style={{ width: `${lead.score}%` }} />
+                          <span className="text-sm font-medium">{item.lead.lead_score}</span>
+                          <div className="w-16 h-1 bg-muted rounded-full">
+                            <div className="h-full bg-primary" style={{ width: `${item.lead.lead_score}%` }} />
                           </div>
-                          <span className="text-sm font-medium text-foreground">{lead.score}</span>
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`badge-status ${lead.campaignStatus === "In Campaign" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
-                          {lead.campaignStatus}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center justify-end gap-1">
-                          {lead.campaignStatus !== "In Campaign" && (
-                            <button onClick={() => addToCampaign(lead.id)} className="p-2 rounded-lg hover:bg-muted transition-colors" title="Add to Campaign">
-                              <Megaphone className="w-4 h-4 text-muted-foreground" />
-                            </button>
-                          )}
-                          <button onClick={() => toast.success(`AI message generated for ${lead.username}`)} className="p-2 rounded-lg hover:bg-muted transition-colors" title="Generate Message">
-                            <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                          </button>
-                          <button onClick={() => removeLead(lead.id)} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors" title="Remove">
-                            <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => setAddingToCampaign(item.lead.id)}
+                            className="p-2 hover:bg-muted rounded-lg text-primary"
+                            title="Add to Campaign"
+                          >
+                            <Megaphone className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -106,6 +103,27 @@ const SavedLeads = () => {
             </div>
           )}
         </div>
+
+        {/* Add to Campaign Modal */}
+        {addingToCampaign && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[80] flex items-center justify-center p-4">
+            <div className="bg-card border border-border p-6 rounded-xl w-full max-w-sm">
+              <h3 className="text-lg font-bold mb-4">Select Campaign</h3>
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {campaigns?.map((c: any) => (
+                  <button
+                    key={c.id}
+                    onClick={() => addToCampaignMutation.mutate({ campaignId: c.id, leadId: addingToCampaign })}
+                    className="w-full text-left p-3 rounded-lg hover:bg-muted transition-colors border border-transparent hover:border-primary/20"
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => setAddingToCampaign(null)} className="btn-secondary w-full mt-4">Cancel</button>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
