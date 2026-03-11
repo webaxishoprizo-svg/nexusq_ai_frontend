@@ -13,7 +13,6 @@ const menuItems = [
   { label: "Campaigns", icon: Megaphone, path: "/campaigns" },
   { label: "Messages", icon: MessageSquare, path: "/messages" },
   { label: "Analytics", icon: BarChart3, path: "/analytics" },
-  { label: "Billing", icon: CreditCard, path: "/billing" },
   { label: "Settings", icon: Settings, path: "/settings" },
 ];
 

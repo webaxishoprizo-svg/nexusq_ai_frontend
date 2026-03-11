@@ -27,7 +27,8 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        const bypass = import.meta.env.VITE_DEV_BYPASS === 'true';
+        if (error.response?.status === 401 && !bypass) {
             // Handle unauthorized (e.g., redirect to login)
             localStorage.removeItem('token');
             if (window.location.pathname !== '/login') {

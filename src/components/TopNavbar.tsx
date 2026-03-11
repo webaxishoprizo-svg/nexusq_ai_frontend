@@ -3,18 +3,43 @@ import { useSidebarContext } from "./SidebarContext";
 import { useAuth } from "./AuthProvider";
 import { useState, useRef, useEffect } from "react";
 
-const notifications = [
-  { id: 1, title: "New lead replied", description: "@techreviewhub responded to your message", time: "2m ago", unread: true },
-  { id: 2, title: "Campaign milestone", description: "Spring Fashion reached 10 conversions", time: "1h ago", unread: true },
-  { id: 3, title: "Message generated", description: "AI message created for @glowupskin", time: "3h ago", unread: false },
-  { id: 4, title: "New leads discovered", description: "42 new leads match your criteria", time: "5h ago", unread: false },
-];
+import { notificationsApi } from "@/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+interface Notification {
+  id: number;
+  title: string;
+  description: string;
+  time_label: string;
+  unread: boolean;
+}
 
 export function TopNavbar() {
+  const queryClient = useQueryClient();
   const { isMobile, setMobileOpen } = useSidebarContext();
   const { user } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const { data: notifications = [] } = useQuery<Notification[]>({
+    queryKey: ['notifications'],
+    queryFn: notificationsApi.getNotifications,
+    refetchInterval: 30000, // Refetch every 30s
+  });
+
+  const markReadMutation = useMutation({
+    mutationFn: notificationsApi.markAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+
+  const markAllReadMutation = useMutation({
+    mutationFn: notificationsApi.markAllAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
 
   const initials = user?.full_name
     ? user.full_name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
@@ -64,22 +89,40 @@ export function TopNavbar() {
 
           {showNotifications && (
             <div className="absolute right-0 top-12 w-80 card-premium shadow-lg border border-border z-50 animate-scale-in">
-              <div className="p-4 border-b border-border">
+              <div className="p-4 border-b border-border flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground">Notifications</h3>
+                {unreadCount > 0 && (
+                  <button
+                    onClick={() => markAllReadMutation.mutate()}
+                    className="text-[10px] text-primary hover:underline"
+                  >
+                    Mark all read
+                  </button>
+                )}
               </div>
               <div className="max-h-72 overflow-y-auto">
-                {notifications.map((n) => (
-                  <div key={n.id} className={`p-4 border-b border-border last:border-0 hover:bg-muted/50 transition-colors cursor-pointer ${n.unread ? "bg-primary/5" : ""}`}>
-                    <div className="flex items-start gap-3">
-                      {n.unread && <div className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />}
-                      <div className={n.unread ? "" : "ml-5"}>
-                        <p className="text-sm font-medium text-foreground">{n.title}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{n.description}</p>
-                        <p className="text-xs text-muted-foreground/60 mt-1">{n.time}</p>
+                {notifications.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-muted-foreground">
+                    No notifications yet
+                  </div>
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => n.unread && markReadMutation.mutate(n.id)}
+                      className={`p-4 border-b border-border last:border-0 hover:bg-muted/50 transition-colors cursor-pointer ${n.unread ? "bg-primary/5" : ""}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        {n.unread && <div className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />}
+                        <div className={n.unread ? "" : "ml-5"}>
+                          <p className="text-sm font-medium text-foreground">{n.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{n.description}</p>
+                          <p className="text-xs text-muted-foreground/60 mt-1">{n.time_label}</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           )}

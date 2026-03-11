@@ -9,8 +9,8 @@ const statusColors: Record<string, string> = {
   New: "bg-muted text-muted-foreground",
   Contacted: "bg-primary/10 text-primary",
   Replied: "bg-warning/10 text-warning",
-  Interested: "bg-success/10 text-success",
-  Converted: "bg-success/20 text-success",
+  Interested: "bg-blue-500/10 text-blue-500",
+  Client: "bg-success/20 text-success",
 };
 
 const Campaigns = () => {
@@ -150,9 +150,9 @@ const Campaigns = () => {
                             <select
                               value={cl.status}
                               onChange={(e) => updateStatusMutation.mutate({ campaignId: selectedCampaignId, leadId: cl.lead_id, status: e.target.value })}
-                              className="bg-transparent border-none text-xs focus:ring-0 cursor-pointer"
+                              className={`bg-transparent border-none text-xs font-semibold focus:ring-0 cursor-pointer rounded-full px-2 py-1 ${statusColors[cl.status] || "bg-muted"}`}
                             >
-                              {Object.keys(statusColors).map(s => <option key={s} value={s.toLowerCase()}>{s}</option>)}
+                              {Object.keys(statusColors).map(s => <option key={s} value={s} className="bg-background text-foreground">{s}</option>)}
                             </select>
                           </td>
                           <td className="py-3 text-right">

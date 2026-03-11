@@ -5,25 +5,37 @@ import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { leadsApi, messagesApi } from "@/api";
 
-const categories = ["fashion", "beauty", "electronics", "food", "home", "other"];
+const categories = ["fashion", "beauty", "jewelry", "electronics", "home products", "handmade items"];
 
 const LeadSearch = () => {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string[]>([]);
   const [scoreMin, setScoreMin] = useState(0);
+  const [hasWebsite, setHasWebsite] = useState<boolean | null>(null);
+  const [minFollowers, setMinFollowers] = useState<number | null>(null);
+  const [maxFollowers, setMaxFollowers] = useState<number | null>(null);
+  const [minEngagement, setMinEngagement] = useState<number | null>(null);
+  const [websiteType, setWebsiteType] = useState<string | null>(null);
+  const [minProbability, setMinProbability] = useState<number | null>(null);
   const [selectedLead, setSelectedLead] = useState<any | null>(null);
   const [page, setPage] = useState(1);
 
   // Lead Search Query
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['leads', page, searchQuery, selectedCategory, scoreMin],
+    queryKey: ['leads', page, searchQuery, selectedCategory, scoreMin, hasWebsite, minFollowers, maxFollowers, minEngagement, websiteType, minProbability],
     queryFn: () => leadsApi.searchLeads({
       page,
       limit: 10,
       keyword: searchQuery,
       category: selectedCategory.join(','),
-      minimum_lead_score: scoreMin
+      minimum_lead_score: scoreMin,
+      has_website: hasWebsite,
+      min_followers: minFollowers,
+      max_followers: maxFollowers,
+      minimum_engagement: minEngagement,
+      website_type: websiteType,
+      minimum_probability: minProbability
     }),
   });
 
@@ -80,6 +92,12 @@ const LeadSearch = () => {
     setSearchQuery("");
     setSelectedCategory([]);
     setScoreMin(0);
+    setHasWebsite(null);
+    setMinFollowers(null);
+    setMaxFollowers(null);
+    setMinEngagement(null);
+    setWebsiteType(null);
+    setMinProbability(null);
   };
 
   const leads = data?.items || [];
@@ -120,22 +138,64 @@ const LeadSearch = () => {
               </div>
             </div>
             <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Followers Range</label>
+              <div className="flex items-center gap-2">
+                <input type="number" placeholder="Min" value={minFollowers || ''} onChange={(e) => setMinFollowers(e.target.value ? Number(e.target.value) : null)} className="input-field py-1.5 text-xs" />
+                <span className="text-muted-foreground">-</span>
+                <input type="number" placeholder="Max" value={maxFollowers || ''} onChange={(e) => setMaxFollowers(e.target.value ? Number(e.target.value) : null)} className="input-field py-1.5 text-xs" />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Min Engagement (%)</label>
+              <input type="number" step="0.1" placeholder="3.0" value={minEngagement || ''} onChange={(e) => setMinEngagement(e.target.value ? Number(e.target.value) : null)} className="input-field py-1.5 text-xs" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Website Type</label>
+              <select 
+                value={websiteType || "all"} 
+                onChange={(e) => setWebsiteType(e.target.value === "all" ? null : e.target.value)}
+                className="input-field py-1.5 text-xs"
+              >
+                <option value="all">Any Type</option>
+                <option value="none">None</option>
+                <option value="whatsapp_only">WhatsApp Only</option>
+                <option value="linktree">Bio Links (Linktree etc)</option>
+                <option value="shopify">Shopify</option>
+                <option value="custom_site">Custom Site</option>
+              </select>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-border">
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Min Conversion Prob: {minProbability || 0}%</label>
+              <input type="range" min="0" max="100" value={minProbability || 0} onChange={(e) => setMinProbability(Number(e.target.value))} className="w-full accent-primary h-2 mt-2" />
+            </div>
+            <div>
               <label className="text-sm font-medium text-foreground mb-1.5 block">Min Lead Score: {scoreMin}</label>
-              <input type="range" min="0" max="100" value={scoreMin} onChange={(e) => setScoreMin(Number(e.target.value))} className="w-full accent-primary h-2 mt-2" />
+              <input type="range" min="0" max="25" value={scoreMin} onChange={(e) => setScoreMin(Number(e.target.value))} className="w-full accent-primary h-2 mt-2" />
             </div>
             <div className="lg:col-span-2">
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Category</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-sm font-medium text-foreground">Category</label>
+                <button onClick={clearFilters} className="text-[10px] text-primary hover:underline flex items-center gap-1">
+                  <X className="w-2.5 h-2.5" /> Clear All Filters
+                </button>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {categories.map((cat) => (
                   <button key={cat} onClick={() => toggleCategory(cat)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-all duration-200 ${selectedCategory.includes(cat) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
-                  >{cat}</button>
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
+                      selectedCategory.includes(cat) ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    {cat}
+                  </button>
                 ))}
               </div>
             </div>
           </div>
         </div>
-
         {/* Table */}
         <div className="card-premium overflow-hidden">
           {isLoading ? (
@@ -158,7 +218,9 @@ const LeadSearch = () => {
                     <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Username</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Followers</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Category</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Score</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Website</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Engagement</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-muted-foreground uppercase">Prob %</th>
                     <th className="text-right px-6 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
                   </tr>
                 </thead>
@@ -169,17 +231,22 @@ const LeadSearch = () => {
                       <td className="px-6 py-4 text-sm text-muted-foreground">{lead.followers?.toLocaleString()}</td>
                       <td className="px-6 py-4"><span className="badge-status bg-primary/10 text-primary capitalize">{lead.category}</span></td>
                       <td className="px-6 py-4">
+                        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                          lead.website_type === 'none' ? 'bg-orange-500/10 text-orange-500' : 
+                          lead.website_type === 'whatsapp_only' ? 'bg-green-500/10 text-green-500' : 
+                          'bg-blue-500/10 text-blue-500'
+                        }`}>
+                          {lead.website_type?.replace('_', ' ')}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-muted-foreground">{lead.engagement_rate}%</td>
+                      <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-foreground">{lead.lead_score}</span>
-                          <div className="w-16 h-1 bg-muted rounded-full overflow-hidden">
-                            <div className="h-full bg-primary" style={{ width: `${lead.lead_score}%` }} />
+                          <span className="text-sm font-bold text-foreground">{lead.conversion_probability}%</span>
+                          <div className="w-12 h-1 bg-muted rounded-full overflow-hidden">
+                            <div className={`h-full ${lead.conversion_probability > 70 ? 'bg-green-500' : lead.conversion_probability > 40 ? 'bg-primary' : 'bg-muted-foreground'}`} style={{ width: `${lead.conversion_probability}%` }} />
                           </div>
                         </div>
-                        {lead.high_website_opportunity && (
-                          <div className="text-[10px] font-bold text-orange-500 mt-1 flex items-center gap-1">
-                            🚀 Website Opp.
-                          </div>
-                        )}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-1">

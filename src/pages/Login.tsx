@@ -66,7 +66,6 @@ const Login = () => {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-sm font-medium text-white/80">Password</label>
-                <Link to="/forgot-password" style={{ fontSize: '12px' }} className="text-blue-400 hover:text-blue-300 transition-colors">Forgot password?</Link>
               </div>
               <input
                 type="password"
@@ -85,11 +84,6 @@ const Login = () => {
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
-
-          <p className="text-sm text-white/40 text-center mt-6">
-            Don't have an account?{" "}
-            <Link to="/signup" className="text-blue-400 font-semibold hover:text-blue-300 transition-colors">Sign up</Link>
-          </p>
         </div>
       </div>
     </div>

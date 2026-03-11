@@ -15,11 +15,7 @@ export const authApi = {
             },
         });
         return response.data;
-    },
-    register: async (userData: any) => {
-        const response = await apiClient.post('/auth/register', userData);
-        return response.data;
-    },
+    }
 };
 
 export const leadsApi = {
@@ -87,9 +83,9 @@ export const campaignsApi = {
     },
 };
 
-export const billingApi = {
-    getSubscription: async () => {
-        const response = await apiClient.get('/billing/subscription');
+export const adminApi = {
+    getSystemStats: async () => {
+        const response = await apiClient.get('/admin/system-stats');
         return response.data;
     },
 };
@@ -99,14 +95,20 @@ export const usersApi = {
         const response = await apiClient.get('/users/me');
         return response.data;
     },
-    updateProfile: async (data: any) => {
-        const response = await apiClient.patch('/users/me', data);
+};
+
+export const notificationsApi = {
+    getNotifications: async () => {
+        const response = await apiClient.get('/notifications');
+        return response.data;
+    },
+    markAsRead: async (id: number) => {
+        const response = await apiClient.post(`/notifications/read/${id}`);
+        return response.data;
+    },
+    markAllAsRead: async () => {
+        const response = await apiClient.post('/notifications/read-all');
         return response.data;
     },
 };
-export const adminApi = {
-    getSystemStats: async () => {
-        const response = await apiClient.get('/admin/system-stats');
-        return response.data;
-    },
-};
+
